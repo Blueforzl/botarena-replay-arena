@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable sealed-bid duel arena</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: "Segoe UI", system-ui, Arial, sans-serif; background: #0b1220; color: #eef2ff; }
+  header { display: flex; align-items: center; gap: 18px; padding: 10px 22px; background: #111a2e; border-bottom: 3px solid #f5b301; }
+  header h1 { font-size: 30px; letter-spacing: .5px; }
+  header h1 span { color: #f5b301; }
+  header .rules { font-size: 14px; color: #aebadd; }
+  nav { margin-left: auto; display: flex; gap: 8px; }
+  nav button, .btn { background: #1c2947; color: #eef2ff; border: 1px solid #3a4a75; border-radius: 8px; padding: 8px 14px; font-size: 15px; cursor: pointer; }
+  nav button.active { background: #f5b301; color: #141414; font-weight: 700; border-color: #f5b301; }
+  .btn.primary { background: #f5b301; color: #141414; font-weight: 700; }
+  main { padding: 14px 22px; max-width: 1280px; margin: 0 auto; }
+  .seedbar { display: flex; gap: 28px; align-items: baseline; background: #16223c; border: 2px solid #f5b301; border-radius: 12px; padding: 8px 18px; margin-bottom: 12px; }
+  .seedbar .label { font-size: 15px; color: #aebadd; text-transform: uppercase; letter-spacing: 2px; }
+  .seedbar .big { font-size: 48px; font-weight: 800; font-family: Consolas, monospace; line-height: 1.05; }
+  .seedbar .hash { color: #2ee6a8; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; font-size: 16px; }
+  select, input[type="text"], textarea { background: #16223c; color: #eef2ff; border: 1px solid #3a4a75; border-radius: 8px; padding: 8px 10px; font-size: 16px; }
+  .versus { display: grid; grid-template-columns: 1fr 340px 1fr; gap: 14px; margin-bottom: 12px; }
+  .botcard { background: #16223c; border-radius: 14px; padding: 14px 18px; border-top: 6px solid #38bdf8; }
+  .botcard.b { border-top-color: #fb7185; }
+  .botcard .seat { font-size: 14px; color: #aebadd; text-transform: uppercase; letter-spacing: 2px; }
+  .botcard .name { font-size: 34px; font-weight: 800; }
+  .botcard .tag { color: #aebadd; font-size: 14px; margin-bottom: 8px; }
+  .botcard .nums { display: flex; gap: 22px; }
+  .botcard .num b { font-size: 38px; display: block; line-height: 1; }
+  .botcard .num span { font-size: 13px; color: #aebadd; text-transform: uppercase; }
+  .capbar { height: 12px; background: #0b1220; border-radius: 6px; margin-top: 10px; overflow: hidden; }
+  .capbar i { display: block; height: 100%; background: #2ee6a8; }
+  .ordercard { background: #f5b301; color: #141414; border-radius: 14px; padding: 14px 18px; text-align: center; }
+  .ordercard .where { font-size: 16px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+  .ordercard .size { font-size: 56px; font-weight: 900; line-height: 1.05; }
+  .ordercard .meta { font-size: 19px; font-weight: 600; }
+  .explain { background: #16223c; border-left: 6px solid #2ee6a8; border-radius: 8px; padding: 10px 16px; font-size: 20px; margin-bottom: 12px; }
+  .track { display: flex; gap: 3px; margin-bottom: 12px; }
+  .track i { flex: 1; height: 16px; border-radius: 3px; background: #26355a; }
+  .track i.a { background: #38bdf8; } .track i.b { background: #fb7185; }
+  .track i.none { background: #475569; } .track i.now { outline: 3px solid #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; background: #111a2e; border-radius: 10px; overflow: hidden; }
+  th { background: #1c2947; text-align: left; padding: 8px 12px; color: #aebadd; font-size: 14px; text-transform: uppercase; }
+  td { padding: 7px 12px; border-top: 1px solid #26355a; }
+  tr.now td { background: #24365f; font-weight: 700; }
+  .win-a { color: #38bdf8; font-weight: 800; } .win-b { color: #fb7185; font-weight: 800; }
+  h2 { font-size: 34px; margin-bottom: 6px; }
+  .sub { color: #aebadd; font-size: 16px; margin-bottom: 12px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 12px; }
+  .card { background: #16223c; border-radius: 14px; padding: 16px 18px; }
+  .card .opp { font-size: 15px; color: #aebadd; text-transform: uppercase; letter-spacing: 1px; }
+  .card .score { font-size: 40px; font-weight: 900; }
+  .card .diff { font-size: 20px; font-weight: 700; color: #2ee6a8; }
+  pre { background: #0d1526; border: 1px solid #26355a; border-radius: 10px; padding: 14px 16px; font-size: 15px; overflow: auto; }
+  .devstrip { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; margin-top: 12px; }
+  .devstrip h3 { font-size: 20px; margin-bottom: 6px; }
+  textarea { width: 100%; height: 110px; font-family: Consolas, monospace; font-size: 13px; }
+  .bigtable td { font-size: 21px; padding: 11px 14px; }
+  .bigtable th { font-size: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bot<span>Arena</span></h1>
+  <div class="rules">Sealed-bid delivery duel · 30 orders · 24 capacity · cost 3/unit · lowest valid bid wins · equal bids → Seat A · two playings, seats swapped</div>
+  <nav id="tabs"></nav>
+</header>
+<main id="view"></main>
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>
